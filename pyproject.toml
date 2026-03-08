@@ -5,7 +5,6 @@ description = "Autonomous pretraining research swarm"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "kernels>=0.11.7",
     "matplotlib>=3.10.8",
     "numpy>=2.2.6",
     "pandas>=2.3.3",
@@ -15,13 +14,22 @@ dependencies = [
     "tiktoken>=0.11.0",
     "torch==2.9.1",
 ]
+# On platforms with FA3 support (H100, etc.), also add: "kernels>=0.11.7"
+# On GB10/CUDA 13, kernels is not available — the code auto-falls back to SDPA.
 
 [tool.uv.sources]
 torch = [
     { index = "pytorch-cu128" },
 ]
+# GB10/CUDA 13: change the above to { index = "pytorch-cu130" }
 
 [[tool.uv.index]]
 name = "pytorch-cu128"
 url = "https://download.pytorch.org/whl/cu128"
 explicit = true
+
+# GB10/CUDA 13: uncomment the index below and update [tool.uv.sources] above
+# [[tool.uv.index]]
+# name = "pytorch-cu130"
+# url = "https://download.pytorch.org/whl/cu130"
+# explicit = true

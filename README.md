@@ -64,6 +64,60 @@ pyproject.toml  — dependencies
 - **Fixed time budget.** Training always runs for exactly 5 minutes, regardless of your specific platform. This means you can expect approx 12 experiments/hour and approx 100 experiments while you sleep. There are two upsides of this design decision. First, this makes experiments directly comparable regardless of what the agent changes (model size, batch size, architecture, etc). Second, this means that autoresearch will find the most optimal model for your platform in that time budget. The downside is that your runs (and results) become not comparable to other people running on other compute platforms.
 - **Self-contained.** No external dependencies beyond PyTorch and a few small packages. No distributed training, no complex configs. One GPU, one file, one metric.
 
+## GB10 / CUDA 13 Setup (DGX Spark)
+
+The NVIDIA GB10 (Blackwell, sm_121, aarch64) ships with **CUDA 13 only** — no CUDA 12 libraries exist on the system. Most pip wheels are compiled against CUDA 12.x, so extra steps are needed.
+
+### 1. Install CUDA 13.0 Toolkit
+
+The default `ptxas` bundled with Triton doesn't know about `sm_121a`. Install CUDA 13.0.2:
+
+```bash
+wget https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/sbsa/cuda-ubuntu2404.pin
+sudo mv cuda-ubuntu2404.pin /etc/apt/preferences.d/cuda-repository-pin-600
+wget https://developer.download.nvidia.com/compute/cuda/13.0.2/local_installers/cuda-repo-ubuntu2404-13-0-local_13.0.2-580.95.05-1_arm64.deb
+sudo dpkg -i cuda-repo-ubuntu2404-13-0-local_13.0.2-580.95.05-1_arm64.deb
+sudo cp /var/cuda-repo-ubuntu2404-13-0-local/cuda-*-keyring.gpg /usr/share/keyrings/
+sudo apt-get update
+sudo apt-get -y install cuda-toolkit-13-0
+```
+
+### 2. Set Environment Variables
+
+```bash
+export TRITON_PTXAS_PATH=/usr/local/cuda-13.0/bin/ptxas
+export CUDA_HOME=/usr/local/cuda-13.0
+export PATH=/usr/local/cuda-13.0/bin:$PATH
+export LD_LIBRARY_PATH=/usr/local/cuda-13.0/lib64:${LD_LIBRARY_PATH}
+export TORCH_CUDA_ARCH_LIST="12.1a"
+```
+
+### 3. Install with cu130 PyTorch Wheels
+
+Edit `pyproject.toml`: change the torch source index from `pytorch-cu128` to `pytorch-cu130` and uncomment the cu130 index block. Remove `kernels` from dependencies (FA3 kernels are not available for GB10 — the code automatically falls back to PyTorch SDPA). Then:
+
+```bash
+uv sync
+```
+
+Or install manually:
+
+```bash
+uv venv .venv --python 3.12
+source .venv/bin/activate
+uv pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu130
+uv pip install numpy regex tiktoken matplotlib pandas pyarrow requests rustbpe
+```
+
+### 4. Notes
+
+- **sm_121 warning is safe to ignore.** PyTorch warns that sm_121 is out of range but sm_120/sm_121 are binary compatible.
+- **Do NOT install flash-attn.** It pulls CUDA 12 libraries. `train.py` auto-falls back to `F.scaled_dot_product_attention` when FA3 kernels are unavailable.
+- **Disable swap** before long runs — the GB10's 128GB unified memory is shared between CPU and GPU. Instead of a clean OOM, the machine can go unresponsive: `sudo swapoff -a`
+- **Performance**: expect ~1,600 tok/sec with batch size 32 using ~75GB memory. CUDA 13 gives a meaningful speedup over CUDA 12 on Blackwell.
+
+See [natolambert/dgx-spark-setup](https://github.com/natolambert/dgx-spark-setup) for additional debugging tips.
+
 ## Notable forks
 
 - [miolini/autoresearch-macos](https://github.com/miolini/autoresearch-macos)
