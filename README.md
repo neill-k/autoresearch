@@ -66,7 +66,7 @@ pyproject.toml  — dependencies
 
 ## GB10 / CUDA 13 Setup (DGX Spark)
 
-The NVIDIA GB10 (Blackwell, sm_121, aarch64) ships with **CUDA 13 only** — no CUDA 12 libraries exist on the system. Most pip wheels are compiled against CUDA 12.x, so extra steps are needed.
+The NVIDIA GB10 (Blackwell, sm_121, aarch64) ships with **CUDA 13 only** — no CUDA 12 libraries exist on the system. Most pip wheels are compiled against CUDA 12.x, so extra steps are needed. This guide is largely based on [@natolambert](https://github.com/natolambert)'s [dgx-spark-setup](https://github.com/natolambert/dgx-spark-setup) repo and the [nanochat GB10 discussion](https://github.com/karpathy/nanochat/discussions/28).
 
 ### 1. Install CUDA 13.0 Toolkit
 
